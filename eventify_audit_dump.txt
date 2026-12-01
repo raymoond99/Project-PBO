@@ -1,0 +1,3482 @@
+﻿
+==========================================
+FILE: .\pom.xml
+==========================================
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	<parent>
+		<groupId>org.springframework.boot</groupId>
+		<artifactId>spring-boot-starter-parent</artifactId>
+		<version>4.1.2</version>
+		<relativePath/> <!-- lookup parent from repository -->
+	</parent>
+	<groupId>com.eventify</groupId>
+	<artifactId>eventify</artifactId>
+	<version>0.0.1-SNAPSHOT</version>
+	<name/>
+	<description/>
+	<url/>
+	<licenses>
+		<license/>
+	</licenses>
+	<developers>
+		<developer/>
+	</developers>
+	<scm>
+		<connection/>
+		<developerConnection/>
+		<tag/>
+		<url/>
+	</scm>
+	<properties>
+		<java.version>17</java.version>
+	</properties>
+	<dependencies>
+		<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-security</artifactId>
+</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-jpa</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-thymeleaf</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-validation</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-webmvc</artifactId>
+		</dependency>
+
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-devtools</artifactId>
+			<scope>runtime</scope>
+			<optional>true</optional>
+		</dependency>
+		<dependency>
+			<groupId>com.mysql</groupId>
+			<artifactId>mysql-connector-j</artifactId>
+			<scope>runtime</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-jpa-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-thymeleaf-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-validation-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-webmvc-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>org.springframework.boot</groupId>
+				<artifactId>spring-boot-maven-plugin</artifactId>
+			</plugin>
+		</plugins>
+	</build>
+
+</project>
+
+
+
+==========================================
+FILE: .\src\main\resources\application.properties
+==========================================
+# Application
+spring.application.name=eventify
+
+# Database Connection
+spring.datasource.url=jdbc:mysql://localhost:3306/eventify_db?useSSL=false&serverTimezone=Asia/Jakarta
+spring.datasource.username=root
+spring.datasource.password=
+
+# JPA / Hibernate
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=true
+spring.jpa.properties.hibernate.format_sql=true
+
+# Initial Organizer Account
+eventify.bootstrap-organizer.enabled=true
+eventify.bootstrap-organizer.name=Eventify Admin
+eventify.bootstrap-organizer.email=organizer@eventify.com
+eventify.bootstrap-organizer.password=Organizer123!
+eventify.bootstrap-organizer.organization=Eventify Organization
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\EventifyApplication.java
+==========================================
+package com.eventify.eventify;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class EventifyApplication {
+
+	public static void main(String[] args) {
+		SpringApplication.run(EventifyApplication.class, args);
+	}
+
+}
+
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\config\OrganizerAccountInitializer.java
+==========================================
+
+package com.eventify.eventify.config;
+
+import com.eventify.eventify.service.OrganizerService;
+import com.eventify.eventify.repository.UserRepository;
+
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.env.Environment;
+import org.springframework.stereotype.Component;
+
+@Component
+@ConditionalOnProperty(
+        name = "eventify.bootstrap-organizer.enabled",
+        havingValue = "true"
+)
+public class OrganizerAccountInitializer implements CommandLineRunner {
+
+    private final OrganizerService organizerService;
+    private final UserRepository userRepository;
+    private final Environment environment;
+
+    public OrganizerAccountInitializer(
+            OrganizerService organizerService,
+            UserRepository userRepository,
+            Environment environment) {
+
+        this.organizerService = organizerService;
+        this.userRepository = userRepository;
+        this.environment = environment;
+    }
+
+    @Override
+    public void run(String... args) {
+
+        String name = environment.getRequiredProperty(
+                "eventify.bootstrap-organizer.name");
+
+        String email = environment.getRequiredProperty(
+                "eventify.bootstrap-organizer.email");
+
+        String password = environment.getRequiredProperty(
+                "eventify.bootstrap-organizer.password");
+
+        String organizationName = environment.getRequiredProperty(
+                "eventify.bootstrap-organizer.organization");
+
+        if (userRepository.existsByEmail(email.trim())) {
+            System.out.println("Organizer account already exists.");
+            return;
+        }
+
+        organizerService.createOrganizer(
+                name,
+                email,
+                password,
+                organizationName
+        );
+
+        System.out.println("Initial Organizer account created.");
+    }
+}
+
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\config\SecurityConfig.java
+==========================================
+
+package com.eventify.eventify.config;
+
+import com.eventify.eventify.service.CustomUserDetailsService;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+
+@Configuration
+public class SecurityConfig {
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    public AuthenticationProvider authenticationProvider(
+            CustomUserDetailsService userDetailsService,
+            PasswordEncoder passwordEncoder) {
+
+        DaoAuthenticationProvider provider =
+                new DaoAuthenticationProvider(userDetailsService);
+
+        provider.setPasswordEncoder(passwordEncoder);
+
+        return provider;
+    }
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            AuthenticationProvider authenticationProvider)
+            throws Exception {
+
+        http
+            .authenticationProvider(authenticationProvider)
+
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers(
+                    "/",
+                    "/login",
+                    "/register",
+                    "/events/**",
+                    "/css/**",
+                    "/js/**",
+                    "/images/**"
+                ).permitAll()
+
+                .requestMatchers("/organizer/**")
+                    .hasRole("ORGANIZER")
+
+                .requestMatchers("/participant/**", "/bookings/**")
+                    .hasRole("PARTICIPANT")
+
+                .anyRequest().authenticated()
+            )
+
+            .formLogin(form -> form
+                .loginPage("/login")
+                .usernameParameter("username")
+                .passwordParameter("password")
+                .successHandler((request, response, authentication) -> {
+
+                    String targetUrl = getDashboardUrl(authentication);
+
+                    response.sendRedirect(
+                            request.getContextPath() + targetUrl
+                    );
+                })
+                .failureUrl("/login?error")
+                .permitAll()
+            )
+
+            .logout(logout -> logout
+                .logoutSuccessUrl("/login?logout")
+                .permitAll()
+            );
+
+        return http.build();
+    }
+
+    private String getDashboardUrl(Authentication authentication) {
+
+        boolean isOrganizer = authentication.getAuthorities()
+                .stream()
+                .anyMatch(authority ->
+                        authority.getAuthority().equals("ROLE_ORGANIZER"));
+
+        if (isOrganizer) {
+            return "/organizer/dashboard";
+        }
+
+        return "/participant/dashboard";
+    }
+}
+
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\controller\AuthController.java
+==========================================
+
+package com.eventify.eventify.controller;
+
+import com.eventify.eventify.service.AuthService;
+
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+@Controller
+public class AuthController {
+
+    private final AuthService authService;
+
+    public AuthController(AuthService authService) {
+        this.authService = authService;
+    }
+
+    @GetMapping("/login")
+    public String showLoginPage() {
+        return "auth/login";
+    }
+
+    @GetMapping("/register")
+    public String showRegisterPage() {
+        return "auth/register";
+    }
+
+    @PostMapping("/register")
+    public String registerParticipant(
+            @RequestParam String name,
+            @RequestParam String email,
+            @RequestParam String password,
+            @RequestParam(required = false) String phoneNumber,
+            RedirectAttributes redirectAttributes) {
+
+        try {
+            authService.registerParticipant(
+                    name,
+                    email,
+                    password,
+                    phoneNumber
+            );
+
+            redirectAttributes.addFlashAttribute(
+                    "success",
+                    "Registration successful. Please log in."
+            );
+
+            return "redirect:/login";
+
+        } catch (IllegalArgumentException e) {
+
+            redirectAttributes.addFlashAttribute(
+                    "error",
+                    e.getMessage()
+            );
+
+            return "redirect:/register";
+        }
+    }
+}
+
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\controller\BookingController.java
+==========================================
+package com.eventify.eventify.controller;
+
+import com.eventify.eventify.entity.Ticket;
+import com.eventify.eventify.enums.EventStatus;
+import com.eventify.eventify.service.TicketService;
+
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import java.util.Optional;
+
+@Controller
+@RequestMapping("/bookings")
+public class BookingController {
+
+    private final TicketService ticketService;
+
+    public BookingController(TicketService ticketService) {
+        this.ticketService = ticketService;
+    }
+
+    @GetMapping("/create")
+    public String showBookingForm(
+            @RequestParam Long ticketId,
+            Model model) {
+
+        Optional<Ticket> ticket =
+                ticketService.getTicketById(ticketId);
+
+        if (ticket.isEmpty() ||
+                ticket.get().getStock() == null ||
+                ticket.get().getStock() <= 0 ||
+                ticket.get().getEvent() == null ||
+                ticket.get().getEvent().getStatus() != EventStatus.PUBLISHED) {
+
+            return "redirect:/events";
+        }
+
+        model.addAttribute("ticket", ticket.get());
+
+        return "bookings/create";
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\controller\DashboardController.java
+==========================================
+
+package com.eventify.eventify.controller;
+
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+
+@Controller
+public class DashboardController {
+
+    @GetMapping("/participant/dashboard")
+    public String participantDashboard() {
+        return "participant/dashboard";
+    }
+
+    @GetMapping("/organizer/dashboard")
+    public String organizerDashboard() {
+        return "organizer/dashboard";
+    }
+}
+
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\controller\EventController.java
+==========================================
+package com.eventify.eventify.controller;
+
+import com.eventify.eventify.entity.Event;
+import com.eventify.eventify.service.EventService;
+import com.eventify.eventify.service.TicketService;
+
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+
+import java.util.Optional;
+
+@Controller
+@RequestMapping("/events")
+public class EventController {
+
+    private final EventService eventService;
+    private final TicketService ticketService;
+
+    public EventController(
+            EventService eventService,
+            TicketService ticketService) {
+        this.eventService = eventService;
+        this.ticketService = ticketService;
+    }
+
+    @GetMapping
+    public String getAllEvents(Model model) {
+        model.addAttribute(
+                "events",
+                eventService.getPublishedEvents()
+        );
+
+        return "events/list";
+    }
+
+    @GetMapping("/{id}")
+    public String getEventDetail(
+            @PathVariable Long id,
+            Model model) {
+
+        Optional<Event> event = eventService.getEventById(id);
+
+        if (event.isEmpty() ||
+                event.get().getStatus() == null ||
+                !event.get().getStatus().name().equals("PUBLISHED")) {
+            return "redirect:/events";
+        }
+
+        model.addAttribute("event", event.get());
+
+        model.addAttribute(
+                "tickets",
+                ticketService.getAvailableTickets(id)
+        );
+
+        return "events/detail";
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\controller\HomeController.java
+==========================================
+package com.eventify.eventify.controller;
+
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+
+@Controller
+public class HomeController {
+
+    @GetMapping("/")
+    public String home() {
+        return "home";
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\controller\OrganizerEventController.java
+==========================================
+
+package com.eventify.eventify.controller;
+
+import com.eventify.eventify.entity.Event;
+import com.eventify.eventify.entity.Organizer;
+import com.eventify.eventify.enums.EventStatus;
+import com.eventify.eventify.repository.EventRepository;
+import com.eventify.eventify.repository.OrganizerRepository;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
+
+@Controller
+public class OrganizerEventController {
+
+    private final EventRepository eventRepository;
+    private final OrganizerRepository organizerRepository;
+
+    public OrganizerEventController(
+            EventRepository eventRepository,
+            OrganizerRepository organizerRepository) {
+        this.eventRepository = eventRepository;
+        this.organizerRepository = organizerRepository;
+    }
+
+    @GetMapping("/organizer/events")
+    public String showMyEvents(
+            Authentication authentication,
+            Model model) {
+
+        Organizer organizer = getCurrentOrganizer(authentication);
+
+        model.addAttribute(
+                "events",
+                eventRepository.findByOrganizerId(organizer.getId()));
+
+        return "organizer/events/list";
+    }
+
+    @GetMapping("/organizer/events/create")
+    public String showCreateEventForm(Model model) {
+        model.addAttribute("event", new Event());
+        return "organizer/events/create";
+    }
+
+    @PostMapping("/organizer/events/create")
+    public String createEvent(
+            @ModelAttribute("event") Event event,
+            Authentication authentication) {
+
+        Organizer organizer = getCurrentOrganizer(authentication);
+
+        event.setOrganizer(organizer);
+        event.setStatus(EventStatus.DRAFT);
+
+        eventRepository.save(event);
+
+        return "redirect:/organizer/events";
+    }
+
+    private Organizer getCurrentOrganizer(Authentication authentication) {
+        return organizerRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Organizer not found"));
+    }
+}
+    
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\entity\Booking.java
+==========================================
+package com.eventify.eventify.entity;
+
+import com.eventify.eventify.enums.BookingStatus;
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+@Entity
+public class Booking {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String bookingCode;
+
+    private Integer quantity;
+
+    private BigDecimal totalPrice;
+
+    private LocalDateTime bookingDate;
+
+    @Enumerated(EnumType.STRING)
+    private BookingStatus status;
+
+    @ManyToOne
+    @JoinColumn(name = "participant_id")
+    private Participant participant;
+
+    @ManyToOne
+    @JoinColumn(name = "event_id")
+    private Event event;
+
+    @ManyToOne
+    @JoinColumn(name = "ticket_id")
+    private Ticket ticket;
+
+    // Constructor
+    protected Booking() {
+    }
+
+    // Getters and Setters
+    public Long getId() {
+        return id;
+    }
+
+    public String getBookingCode() {
+        return bookingCode;
+    }
+
+    public void setBookingCode(String bookingCode) {
+        this.bookingCode = bookingCode;
+    }
+
+    public Integer getQuantity() {
+        return quantity;
+    }
+
+    public void setQuantity(Integer quantity) {
+        this.quantity = quantity;
+    }
+
+    public BigDecimal getTotalPrice() {
+        return totalPrice;
+    }
+
+    public void setTotalPrice(BigDecimal totalPrice) {
+        this.totalPrice = totalPrice;
+    }
+
+    public LocalDateTime getBookingDate() {
+        return bookingDate;
+    }
+
+    public void setBookingDate(LocalDateTime bookingDate) {
+        this.bookingDate = bookingDate;
+    }
+
+    public BookingStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(BookingStatus status) {
+        this.status = status;
+    }
+
+    public Participant getParticipant() {
+        return participant;
+    }
+
+    public void setParticipant(Participant participant) {
+        this.participant = participant;
+    }
+
+    public Event getEvent() {
+        return event;
+    }
+
+    public void setEvent(Event event) {
+        this.event = event;
+    }
+
+    public Ticket getTicket() {
+        return ticket;
+    }
+
+    public void setTicket(Ticket ticket) {
+        this.ticket = ticket;
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\entity\EarlyBirdTicket.java
+==========================================
+package com.eventify.eventify.entity;
+
+import jakarta.persistence.Entity;
+import java.math.BigDecimal;
+
+@Entity
+public class EarlyBirdTicket extends Ticket {
+
+    private BigDecimal discountPercentage;
+
+    // Constructor
+    protected EarlyBirdTicket() {
+    }
+
+    // Getter
+    public BigDecimal getDiscountPercentage() {
+        return discountPercentage;
+    }
+
+    // Setter
+    public void setDiscountPercentage(BigDecimal discountPercentage) {
+        this.discountPercentage = discountPercentage;
+    }
+
+    // Calculate discounted price
+    public BigDecimal calculatePrice() {
+        BigDecimal discount = getPrice()
+                .multiply(discountPercentage)
+                .divide(new BigDecimal("100"));
+
+        return getPrice().subtract(discount);
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\entity\Event.java
+==========================================
+package com.eventify.eventify.entity;
+
+import com.eventify.eventify.enums.EventStatus;
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+@Entity
+public class Event {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String title;
+    private String description;
+    private String location;
+
+    private LocalDateTime startDate;
+    private LocalDateTime endDate;
+
+    @Enumerated(EnumType.STRING)
+    private EventStatus status;
+
+    @ManyToOne
+    @JoinColumn(name = "organizer_id")
+    private Organizer organizer;
+
+    // Constructor
+    public Event() {
+    }
+
+    // Getters and Setters
+    public Long getId() {
+        return id;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public String getLocation() {
+        return location;
+    }
+
+    public void setLocation(String location) {
+        this.location = location;
+    }
+
+    public LocalDateTime getStartDate() {
+        return startDate;
+    }
+
+    public void setStartDate(LocalDateTime startDate) {
+        this.startDate = startDate;
+    }
+
+    public LocalDateTime getEndDate() {
+        return endDate;
+    }
+
+    public void setEndDate(LocalDateTime endDate) {
+        this.endDate = endDate;
+    }
+
+    public EventStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(EventStatus status) {
+        this.status = status;
+    }
+
+    public Organizer getOrganizer() {
+        return organizer;
+    }
+
+    public void setOrganizer(Organizer organizer) {
+        this.organizer = organizer;
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\entity\Organizer.java
+==========================================
+
+package com.eventify.eventify.entity;
+
+import jakarta.persistence.Entity;
+
+@Entity
+public class Organizer extends User {
+
+    private String organizationName;
+
+    public Organizer() {
+    }
+
+    public String getOrganizationName() {
+        return organizationName;
+    }
+
+    public void setOrganizationName(String organizationName) {
+        this.organizationName = organizationName;
+    }
+}
+
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\entity\Participant.java
+==========================================
+
+package com.eventify.eventify.entity;
+
+import jakarta.persistence.Entity;
+
+@Entity
+public class Participant extends User {
+
+    private String phoneNumber;
+
+    public Participant() {
+    }
+
+    public String getPhoneNumber() {
+        return phoneNumber;
+    }
+
+    public void setPhoneNumber(String phoneNumber) {
+        this.phoneNumber = phoneNumber;
+    }
+}
+
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\entity\RegularTicket.java
+==========================================
+package com.eventify.eventify.entity;
+
+import jakarta.persistence.Entity;
+import java.math.BigDecimal;
+
+@Entity
+public class RegularTicket extends Ticket {
+
+    protected RegularTicket() {
+    }
+
+    @Override
+    public BigDecimal calculatePrice() {
+        return getPrice();
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\entity\Ticket.java
+==========================================
+package com.eventify.eventify.entity;
+
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+@Entity
+@Inheritance(strategy = InheritanceType.JOINED)
+public abstract class Ticket {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String categoryName;
+    private BigDecimal price;
+    private Integer stock;
+
+    private LocalDateTime saleEndDate;
+
+    @ManyToOne
+    @JoinColumn(name = "event_id")
+    private Event event;
+
+    // Abstract method
+    public abstract BigDecimal calculatePrice();
+
+    // Constructor
+    protected Ticket() {
+    }
+
+    // Getters and Setters
+    public Long getId() {
+        return id;
+    }
+
+    public String getCategoryName() {
+        return categoryName;
+    }
+
+    public void setCategoryName(String categoryName) {
+        this.categoryName = categoryName;
+    }
+
+    public BigDecimal getPrice() {
+        return price;
+    }
+
+    public void setPrice(BigDecimal price) {
+        this.price = price;
+    }
+
+    public Integer getStock() {
+        return stock;
+    }
+
+    public void setStock(Integer stock) {
+        this.stock = stock;
+    }
+
+    public LocalDateTime getSaleEndDate() {
+        return saleEndDate;
+    }
+
+    public void setSaleEndDate(LocalDateTime saleEndDate) {
+        this.saleEndDate = saleEndDate;
+    }
+
+    public Event getEvent() {
+        return event;
+    }
+
+    public void setEvent(Event event) {
+        this.event = event;
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\entity\TicketInstance.java
+==========================================
+package com.eventify.eventify.entity;
+
+import com.eventify.eventify.enums.TicketStatus;
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+@Entity
+public class TicketInstance {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(unique = true, nullable = false)
+    private String ticketCode;
+
+    @Enumerated(EnumType.STRING)
+    private TicketStatus status;
+
+    private LocalDateTime issuedAt;
+    private LocalDateTime usedAt;
+
+    @ManyToOne
+    @JoinColumn(name = "booking_id")
+    private Booking booking;
+
+    protected TicketInstance() {
+    }
+
+    public TicketInstance(String ticketCode, Booking booking) {
+        this.ticketCode = ticketCode;
+        this.booking = booking;
+        this.status = TicketStatus.AVAILABLE;
+        this.issuedAt = LocalDateTime.now();
+    }
+
+    public Long getId() { return id; }
+    public String getTicketCode() { return ticketCode; }
+    public void setTicketCode(String ticketCode) { this.ticketCode = ticketCode; }
+    public TicketStatus getStatus() { return status; }
+    public void setStatus(TicketStatus status) { this.status = status; }
+    public LocalDateTime getIssuedAt() { return issuedAt; }
+    public void setIssuedAt(LocalDateTime issuedAt) { this.issuedAt = issuedAt; }
+    public LocalDateTime getUsedAt() { return usedAt; }
+    public void setUsedAt(LocalDateTime usedAt) { this.usedAt = usedAt; }
+    public Booking getBooking() { return booking; }
+    public void setBooking(Booking booking) { this.booking = booking; }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\entity\Transaction.java
+==========================================
+
+package com.eventify.eventify.entity;
+
+import com.eventify.eventify.enums.PaymentStatus;
+import jakarta.persistence.*;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+@Entity
+public class Transaction {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(unique = true, nullable = false)
+    private String transactionCode;
+
+    private BigDecimal amount;
+    private String paymentMethod;
+
+    @Enumerated(EnumType.STRING)
+    private PaymentStatus status;
+
+    private LocalDateTime paymentDate;
+
+    @OneToOne
+    @JoinColumn(name = "booking_id", unique = true)
+    private Booking booking;
+
+    public Transaction() {
+    }
+
+    public Transaction(
+            String transactionCode,
+            BigDecimal amount,
+            String paymentMethod,
+            PaymentStatus status,
+            LocalDateTime paymentDate,
+            Booking booking) {
+
+        this.transactionCode = transactionCode;
+        this.amount = amount;
+        this.paymentMethod = paymentMethod;
+        this.status = status;
+        this.paymentDate = paymentDate;
+        this.booking = booking;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getTransactionCode() {
+        return transactionCode;
+    }
+
+    public void setTransactionCode(String transactionCode) {
+        this.transactionCode = transactionCode;
+    }
+
+    public BigDecimal getAmount() {
+        return amount;
+    }
+
+    public void setAmount(BigDecimal amount) {
+        this.amount = amount;
+    }
+
+    public String getPaymentMethod() {
+        return paymentMethod;
+    }
+
+    public void setPaymentMethod(String paymentMethod) {
+        this.paymentMethod = paymentMethod;
+    }
+
+    public PaymentStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(PaymentStatus status) {
+        this.status = status;
+    }
+
+    public LocalDateTime getPaymentDate() {
+        return paymentDate;
+    }
+
+    public void setPaymentDate(LocalDateTime paymentDate) {
+        this.paymentDate = paymentDate;
+    }
+
+    public Booking getBooking() {
+        return booking;
+    }
+
+    public void setBooking(Booking booking) {
+        this.booking = booking;
+    }
+}
+
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\entity\User.java
+==========================================
+package com.eventify.eventify.entity;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Inheritance;
+import jakarta.persistence.InheritanceType;
+
+@Entity
+@Inheritance(strategy = InheritanceType.JOINED)
+public abstract class User {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String name;
+    private String email;
+    private String password;
+
+    // Constructor
+    protected User() {
+    }
+
+    // Getter
+    public Long getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+
+    // Setter
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public void setPassword(String password) {
+        this.password = password;
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\entity\VIPTicket.java
+==========================================
+package com.eventify.eventify.entity;
+
+import jakarta.persistence.Entity;
+import java.math.BigDecimal;
+
+@Entity
+public class VIPTicket extends Ticket {
+
+    private String benefits;
+
+    // Constructor
+    protected VIPTicket() {
+    }
+
+    // Getter
+    public String getBenefits() {
+        return benefits;
+    }
+
+    // Setter
+    public void setBenefits(String benefits) {
+        this.benefits = benefits;
+    }
+
+    // Calculate ticket price
+    @Override
+    public BigDecimal calculatePrice() {
+        return getPrice();
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\enums\BookingStatus.java
+==========================================
+package com.eventify.eventify.enums;
+
+public enum BookingStatus {
+    PENDING,
+    CONFIRMED,
+    CANCELLED
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\enums\EventStatus.java
+==========================================
+package com.eventify.eventify.enums;
+
+public enum EventStatus {
+    DRAFT,
+    PUBLISHED,
+    CANCELLED,
+    COMPLETED
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\enums\PaymentStatus.java
+==========================================
+package com.eventify.eventify.enums;
+
+public enum PaymentStatus {
+    PENDING,
+    SUCCESS,
+    FAILED
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\enums\TicketStatus.java
+==========================================
+package com.eventify.eventify.enums;
+
+public enum TicketStatus {
+    AVAILABLE,
+    USED
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\repository\BookingRepository.java
+==========================================
+package com.eventify.eventify.repository;
+
+import com.eventify.eventify.entity.Booking;
+import com.eventify.eventify.enums.BookingStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface BookingRepository extends JpaRepository<Booking, Long> {
+
+    Optional<Booking> findByBookingCode(String bookingCode);
+
+    List<Booking> findByParticipantId(Long participantId);
+
+    List<Booking> findByEventId(Long eventId);
+
+    List<Booking> findByStatus(BookingStatus status);
+
+    boolean existsByBookingCode(String bookingCode);
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\repository\EventRepository.java
+==========================================
+package com.eventify.eventify.repository;
+
+import com.eventify.eventify.entity.Event;
+import com.eventify.eventify.enums.EventStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+
+@Repository
+public interface EventRepository extends JpaRepository<Event, Long> {
+
+    List<Event> findByStatus(EventStatus status);
+
+    List<Event> findByOrganizerId(Long organizerId);
+
+    List<Event> findByTitleContainingIgnoreCase(String keyword);
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\repository\OrganizerRepository.java
+==========================================
+
+package com.eventify.eventify.repository;
+
+import com.eventify.eventify.entity.Organizer;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.Optional;
+
+@Repository
+public interface OrganizerRepository
+        extends JpaRepository<Organizer, Long> {
+
+    Optional<Organizer> findByEmail(String email);
+
+    boolean existsByEmail(String email);
+}
+
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\repository\ParticipantRepository.java
+==========================================
+package com.eventify.eventify.repository;
+
+import com.eventify.eventify.entity.Participant;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.Optional;
+
+@Repository
+public interface ParticipantRepository
+        extends JpaRepository<Participant, Long> {
+
+    Optional<Participant> findByEmail(String email);
+
+    boolean existsByEmail(String email);
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\repository\TicketInstanceRepository.java
+==========================================
+package com.eventify.eventify.repository;
+
+import com.eventify.eventify.entity.TicketInstance;
+import com.eventify.eventify.enums.TicketStatus;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface TicketInstanceRepository
+        extends JpaRepository<TicketInstance, Long> {
+
+    Optional<TicketInstance> findByTicketCode(String ticketCode);
+
+    List<TicketInstance> findByBookingId(Long bookingId);
+
+    List<TicketInstance> findByStatus(TicketStatus status);
+
+    boolean existsByTicketCode(String ticketCode);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM TicketInstance t WHERE t.ticketCode = :ticketCode")
+    Optional<TicketInstance> findByTicketCodeWithLock(
+            @Param("ticketCode") String ticketCode
+    );
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\repository\TicketRepository.java
+==========================================
+package com.eventify.eventify.repository;
+
+import com.eventify.eventify.entity.Ticket;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface TicketRepository extends JpaRepository<Ticket, Long> {
+
+    List<Ticket> findByEventId(Long eventId);
+
+    List<Ticket> findByEventIdAndStockGreaterThan(Long eventId, Integer stock);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Ticket t WHERE t.id = :ticketId")
+    Optional<Ticket> findByIdWithLock(@Param("ticketId") Long ticketId);
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\repository\TransactionRepository.java
+==========================================
+package com.eventify.eventify.repository;
+
+import com.eventify.eventify.entity.Transaction;
+import com.eventify.eventify.enums.PaymentStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface TransactionRepository extends JpaRepository<Transaction, Long> {
+
+    Optional<Transaction> findByTransactionCode(String transactionCode);
+
+    Optional<Transaction> findByBookingId(Long bookingId);
+
+    List<Transaction> findByStatus(PaymentStatus status);
+
+    boolean existsByTransactionCode(String transactionCode);
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\repository\UserRepository.java
+==========================================
+package com.eventify.eventify.repository;
+
+import com.eventify.eventify.entity.User;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.Optional;
+
+@Repository
+public interface UserRepository extends JpaRepository<User, Long> {
+
+    Optional<User> findByEmail(String email);
+
+    boolean existsByEmail(String email);
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\service\AuthService.java
+==========================================
+package com.eventify.eventify.service;
+
+import com.eventify.eventify.entity.Participant;
+import com.eventify.eventify.repository.ParticipantRepository;
+
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class AuthService {
+
+    private final ParticipantRepository participantRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public AuthService(
+            ParticipantRepository participantRepository,
+            PasswordEncoder passwordEncoder) {
+
+        this.participantRepository = participantRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+    @Transactional
+    public Participant registerParticipant(
+            String name,
+            String email,
+            String password,
+            String phoneNumber) {
+
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Name is required");
+        }
+
+        if (email == null || email.isBlank()) {
+            throw new IllegalArgumentException("Email is required");
+        }
+
+        if (password == null || password.length() < 8) {
+            throw new IllegalArgumentException(
+                    "Password must contain at least 8 characters");
+        }
+
+        if (participantRepository.existsByEmail(email.trim())) {
+            throw new IllegalArgumentException(
+                    "Email is already registered");
+        }
+
+        Participant participant = new Participant();
+
+        participant.setName(name.trim());
+        participant.setEmail(email.trim().toLowerCase());
+        participant.setPassword(passwordEncoder.encode(password));
+        participant.setPhoneNumber(phoneNumber);
+
+        return participantRepository.save(participant);
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\service\BookingService.java
+==========================================
+package com.eventify.eventify.service;
+
+import com.eventify.eventify.entity.Booking;
+import com.eventify.eventify.enums.BookingStatus;
+import com.eventify.eventify.repository.BookingRepository;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class BookingService {
+
+    private final BookingRepository bookingRepository;
+
+    public BookingService(BookingRepository bookingRepository) {
+        this.bookingRepository = bookingRepository;
+    }
+
+    public List<Booking> getAllBookings() {
+        return bookingRepository.findAll();
+    }
+
+    public Optional<Booking> getBookingById(Long id) {
+        return bookingRepository.findById(id);
+    }
+
+    public Optional<Booking> getBookingByCode(String bookingCode) {
+        return bookingRepository.findByBookingCode(bookingCode);
+    }
+
+    public List<Booking> getBookingsByParticipant(Long participantId) {
+        return bookingRepository.findByParticipantId(participantId);
+    }
+
+    public List<Booking> getBookingsByEvent(Long eventId) {
+        return bookingRepository.findByEventId(eventId);
+    }
+
+    public List<Booking> getBookingsByStatus(BookingStatus status) {
+        return bookingRepository.findByStatus(status);
+    }
+
+    public Booking saveBooking(Booking booking) {
+        return bookingRepository.save(booking);
+    }
+
+    @Transactional
+    public Booking cancelBooking(Long bookingId) {
+
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Booking not found"));
+
+        if (booking.getStatus() != BookingStatus.PENDING) {
+            throw new IllegalStateException(
+                    "Only pending bookings can be cancelled");
+        }
+
+        booking.setStatus(BookingStatus.CANCELLED);
+
+        return bookingRepository.save(booking);
+    }
+
+    public void deleteBooking(Long id) {
+        bookingRepository.deleteById(id);
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\service\CashPayment.java
+==========================================
+package com.eventify.eventify.service;
+
+import com.eventify.eventify.enums.PaymentStatus;
+import java.math.BigDecimal;
+
+public class CashPayment implements PaymentMethod {
+
+    @Override
+    public PaymentStatus processPayment(BigDecimal amount) {
+
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            return PaymentStatus.FAILED;
+        }
+
+        return PaymentStatus.SUCCESS;
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\service\CheckIn.java
+==========================================
+package com.eventify.eventify.service;
+
+import com.eventify.eventify.entity.TicketInstance;
+
+public interface CheckIn {
+
+    boolean validateTicket(TicketInstance ticket);
+
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\service\CheckInService.java
+==========================================
+package com.eventify.eventify.service;
+
+import com.eventify.eventify.entity.TicketInstance;
+import com.eventify.eventify.enums.BookingStatus;
+import com.eventify.eventify.enums.TicketStatus;
+import com.eventify.eventify.repository.TicketInstanceRepository;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+
+@Service
+public class CheckInService implements CheckIn {
+
+    private final TicketInstanceRepository ticketInstanceRepository;
+
+    public CheckInService(
+            TicketInstanceRepository ticketInstanceRepository) {
+        this.ticketInstanceRepository = ticketInstanceRepository;
+    }
+
+    @Override
+    @Transactional
+    public boolean validateTicket(TicketInstance ticket) {
+
+        if (ticket == null || ticket.getTicketCode() == null) {
+            return false;
+        }
+
+        TicketInstance storedTicket =
+                ticketInstanceRepository.findByTicketCodeWithLock(
+                        ticket.getTicketCode()
+                ).orElse(null);
+
+        if (storedTicket == null) {
+            return false;
+        }
+
+        if (storedTicket.getStatus() != TicketStatus.AVAILABLE) {
+            return false;
+        }
+
+        if (storedTicket.getBooking() == null ||
+                storedTicket.getBooking().getStatus()
+                        != BookingStatus.CONFIRMED) {
+            return false;
+        }
+
+        storedTicket.setStatus(TicketStatus.USED);
+        storedTicket.setUsedAt(LocalDateTime.now());
+
+        return true;
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\service\CustomUserDetailsService.java
+==========================================
+
+package com.eventify.eventify.service;
+
+import com.eventify.eventify.entity.Organizer;
+import com.eventify.eventify.entity.Participant;
+import com.eventify.eventify.entity.User;
+import com.eventify.eventify.repository.UserRepository;
+
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+@Service
+public class CustomUserDetailsService implements UserDetailsService {
+
+    private final UserRepository userRepository;
+
+    public CustomUserDetailsService(UserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
+
+    @Override
+    public UserDetails loadUserByUsername(String email)
+            throws UsernameNotFoundException {
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() ->
+                        new UsernameNotFoundException(
+                                "Account not found: " + email
+                        )
+                );
+
+        String role;
+
+        if (user instanceof Organizer) {
+            role = "ROLE_ORGANIZER";
+        } else if (user instanceof Participant) {
+            role = "ROLE_PARTICIPANT";
+        } else {
+            throw new UsernameNotFoundException(
+                    "User role is not recognized"
+            );
+        }
+
+        return new org.springframework.security.core.userdetails.User(
+                user.getEmail(),
+                user.getPassword(),
+                List.of(new SimpleGrantedAuthority(role))
+        );
+    }
+}
+
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\service\DashboardService.java
+==========================================
+package com.eventify.eventify.service;
+
+import com.eventify.eventify.entity.Booking;
+import com.eventify.eventify.entity.Event;
+import com.eventify.eventify.entity.Ticket;
+import com.eventify.eventify.entity.Transaction;
+import com.eventify.eventify.enums.BookingStatus;
+import com.eventify.eventify.enums.PaymentStatus;
+import com.eventify.eventify.repository.BookingRepository;
+import com.eventify.eventify.repository.EventRepository;
+import com.eventify.eventify.repository.TicketRepository;
+import com.eventify.eventify.repository.TransactionRepository;
+
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+@Service
+public class DashboardService {
+
+    private final EventRepository eventRepository;
+    private final BookingRepository bookingRepository;
+    private final TicketRepository ticketRepository;
+    private final TransactionRepository transactionRepository;
+
+    public DashboardService(
+            EventRepository eventRepository,
+            BookingRepository bookingRepository,
+            TicketRepository ticketRepository,
+            TransactionRepository transactionRepository) {
+
+        this.eventRepository = eventRepository;
+        this.bookingRepository = bookingRepository;
+        this.ticketRepository = ticketRepository;
+        this.transactionRepository = transactionRepository;
+    }
+
+    // General Dashboard Statistics
+
+    public long getTotalEvents() {
+        return eventRepository.count();
+    }
+
+    public long getTotalBookings() {
+        return bookingRepository.count();
+    }
+
+    public long getTotalTicketsSold() {
+        return bookingRepository.findByStatus(BookingStatus.CONFIRMED)
+                .stream()
+                .mapToLong(Booking::getQuantity)
+                .sum();
+    }
+
+    public long getTotalSuccessfulTransactions() {
+        return transactionRepository.findByStatus(PaymentStatus.SUCCESS)
+                .size();
+    }
+
+    public BigDecimal getTotalRevenue() {
+        return transactionRepository.findByStatus(PaymentStatus.SUCCESS)
+                .stream()
+                .map(Transaction::getAmount)
+                .filter(amount -> amount != null)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    // Event-Specific Dashboard Statistics
+
+    public long getEventBookingCount(Long eventId) {
+        return bookingRepository.findByEventId(eventId)
+                .size();
+    }
+
+    public long getEventTicketsSold(Long eventId) {
+        return bookingRepository.findByEventId(eventId)
+                .stream()
+                .filter(booking ->
+                        booking.getStatus() == BookingStatus.CONFIRMED)
+                .mapToLong(Booking::getQuantity)
+                .sum();
+    }
+
+    public long getEventRemainingStock(Long eventId) {
+        return ticketRepository.findByEventId(eventId)
+                .stream()
+                .mapToLong(Ticket::getStock)
+                .sum();
+    }
+
+    public BigDecimal getEventRevenue(Long eventId) {
+        return transactionRepository.findByStatus(PaymentStatus.SUCCESS)
+                .stream()
+                .filter(transaction ->
+                        transaction.getBooking() != null &&
+                        transaction.getBooking().getEvent() != null &&
+                        transaction.getBooking().getEvent().getId()
+                                .equals(eventId))
+                .map(Transaction::getAmount)
+                .filter(amount -> amount != null)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    public List<Event> getAllEvents() {
+        return eventRepository.findAll();
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\service\EventService.java
+==========================================
+package com.eventify.eventify.service;
+
+import com.eventify.eventify.entity.Event;
+import com.eventify.eventify.enums.EventStatus;
+import com.eventify.eventify.repository.EventRepository;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class EventService {
+
+    private final EventRepository eventRepository;
+
+    public EventService(EventRepository eventRepository) {
+        this.eventRepository = eventRepository;
+    }
+
+    public List<Event> getAllEvents() {
+        return eventRepository.findAll();
+    }
+
+    public List<Event> getPublishedEvents() {
+        return eventRepository.findByStatus(EventStatus.PUBLISHED);
+    }
+
+    public Optional<Event> getEventById(Long id) {
+        return eventRepository.findById(id);
+    }
+
+    public List<Event> searchEvents(String keyword) {
+        return eventRepository.findByTitleContainingIgnoreCase(keyword);
+    }
+
+    public Event saveEvent(Event event) {
+        return eventRepository.save(event);
+    }
+
+    public void deleteEvent(Long id) {
+        eventRepository.deleteById(id);
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\service\OrganizerService.java
+==========================================
+
+package com.eventify.eventify.service;
+
+import com.eventify.eventify.entity.Organizer;
+import com.eventify.eventify.repository.OrganizerRepository;
+import com.eventify.eventify.repository.UserRepository;
+
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class OrganizerService {
+
+    private final OrganizerRepository organizerRepository;
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public OrganizerService(
+            OrganizerRepository organizerRepository,
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder) {
+
+        this.organizerRepository = organizerRepository;
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+    @Transactional
+    public Organizer createOrganizer(
+            String name,
+            String email,
+            String password,
+            String organizationName) {
+
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Name is required");
+        }
+
+        if (email == null || email.isBlank()) {
+            throw new IllegalArgumentException("Email is required");
+        }
+
+        if (password == null || password.length() < 8) {
+            throw new IllegalArgumentException(
+                    "Password must contain at least 8 characters");
+        }
+
+        if (userRepository.existsByEmail(email.trim())) {
+            throw new IllegalArgumentException(
+                    "Email is already registered");
+        }
+
+        Organizer organizer = new Organizer();
+
+        organizer.setName(name.trim());
+        organizer.setEmail(email.trim().toLowerCase());
+        organizer.setPassword(passwordEncoder.encode(password));
+        organizer.setOrganizationName(organizationName);
+
+        return organizerRepository.save(organizer);
+    }
+}
+
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\service\ParticipantService.java
+==========================================
+package com.eventify.eventify.service;
+
+import com.eventify.eventify.entity.Participant;
+import com.eventify.eventify.repository.ParticipantRepository;
+
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class ParticipantService {
+
+    private final ParticipantRepository participantRepository;
+
+    public ParticipantService(ParticipantRepository participantRepository) {
+        this.participantRepository = participantRepository;
+    }
+
+    public List<Participant> getAllParticipants() {
+        return participantRepository.findAll();
+    }
+
+    public Optional<Participant> getParticipantById(Long id) {
+        return participantRepository.findById(id);
+    }
+
+    public Optional<Participant> getParticipantByEmail(String email) {
+        return participantRepository.findByEmail(email);
+    }
+
+    public boolean emailAlreadyRegistered(String email) {
+        return participantRepository.existsByEmail(email);
+    }
+
+    public Participant saveParticipant(Participant participant) {
+        return participantRepository.save(participant);
+    }
+
+    public void deleteParticipant(Long id) {
+        participantRepository.deleteById(id);
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\service\PaymentMethod.java
+==========================================
+package com.eventify.eventify.service;
+
+import com.eventify.eventify.enums.PaymentStatus;
+import java.math.BigDecimal;
+
+public interface PaymentMethod {
+
+    PaymentStatus processPayment(BigDecimal amount);
+
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\service\PaymentService.java
+==========================================
+package com.eventify.eventify.service;
+
+import com.eventify.eventify.entity.*;
+import com.eventify.eventify.enums.*;
+import com.eventify.eventify.repository.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+@Service
+public class PaymentService {
+
+    private final BookingRepository bookingRepository;
+    private final TicketRepository ticketRepository;
+    private final TicketInstanceRepository ticketInstanceRepository;
+    private final TransactionRepository transactionRepository;
+
+    public PaymentService(
+            BookingRepository bookingRepository,
+            TicketRepository ticketRepository,
+            TicketInstanceRepository ticketInstanceRepository,
+            TransactionRepository transactionRepository) {
+
+        this.bookingRepository = bookingRepository;
+        this.ticketRepository = ticketRepository;
+        this.ticketInstanceRepository = ticketInstanceRepository;
+        this.transactionRepository = transactionRepository;
+    }
+
+    @Transactional
+    public Transaction processPayment(Long bookingId, String paymentMethod) {
+
+        // 1. Find booking
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Booking not found"));
+
+        if (booking.getStatus() != BookingStatus.PENDING) {
+            throw new IllegalStateException(
+                    "Booking is not available for payment");
+        }
+
+        // 2. Validate ticket category and lock its stock
+        Ticket ticket = ticketRepository.findByIdWithLock(
+                booking.getTicket().getId()
+        ).orElseThrow(() -> new IllegalArgumentException(
+                "Ticket category not found"));
+
+        if (booking.getQuantity() == null || booking.getQuantity() <= 0) {
+            throw new IllegalArgumentException("Invalid ticket quantity");
+        }
+
+        if (ticket.getStock() == null ||
+                ticket.getStock() < booking.getQuantity()) {
+            throw new IllegalStateException("Insufficient ticket stock");
+        }
+
+        // 3. Validate event status
+        if (booking.getEvent().getStatus() != EventStatus.PUBLISHED) {
+            throw new IllegalStateException("Event is not available");
+        }
+
+        // 4. Validate Early Bird sale period
+        if (ticket instanceof EarlyBirdTicket &&
+                ticket.getSaleEndDate() != null &&
+                LocalDateTime.now().isAfter(ticket.getSaleEndDate())) {
+
+            throw new IllegalStateException(
+                    "Early Bird ticket sale has ended");
+        }
+
+        // 5. Calculate total payment
+        BigDecimal unitPrice = ticket.calculatePrice();
+
+        BigDecimal totalAmount = unitPrice.multiply(
+                BigDecimal.valueOf(booking.getQuantity())
+        );
+
+        booking.setTotalPrice(totalAmount);
+
+        // 6. Select payment method
+        PaymentMethod selectedPayment;
+
+        if ("CASH".equalsIgnoreCase(paymentMethod)) {
+            selectedPayment = new CashPayment();
+        } else if ("TRANSFER".equalsIgnoreCase(paymentMethod)) {
+            selectedPayment = new TransferPayment();
+        } else {
+            throw new IllegalArgumentException(
+                    "Unsupported payment method");
+        }
+
+        // 7. Process payment
+        PaymentStatus paymentStatus =
+                selectedPayment.processPayment(totalAmount);
+
+        // 8. Create transaction record
+        Transaction transaction = new Transaction();
+
+        transaction.setTransactionCode(
+                "TRX-" + UUID.randomUUID()
+        );
+        transaction.setAmount(totalAmount);
+        transaction.setPaymentMethod(paymentMethod.toUpperCase());
+        transaction.setStatus(paymentStatus);
+        transaction.setPaymentDate(LocalDateTime.now());
+        transaction.setBooking(booking);
+
+        transactionRepository.save(transaction);
+
+        // 9. Stop if payment failed
+        if (paymentStatus == PaymentStatus.FAILED) {
+            return transaction;
+        }
+
+        // 10. Reduce ticket stock
+        ticket.setStock(ticket.getStock() - booking.getQuantity());
+
+        // 11. Confirm booking
+        booking.setStatus(BookingStatus.CONFIRMED);
+
+        // 12. Generate individual tickets
+        for (int i = 0; i < booking.getQuantity(); i++) {
+
+            String ticketCode = "TKT-" + UUID.randomUUID();
+
+            TicketInstance ticketInstance =
+                    new TicketInstance(ticketCode, booking);
+
+            ticketInstanceRepository.save(ticketInstance);
+        }
+
+        return transaction;
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\service\TicketInstanceService.java
+==========================================
+package com.eventify.eventify.service;
+
+import com.eventify.eventify.entity.TicketInstance;
+import com.eventify.eventify.enums.TicketStatus;
+import com.eventify.eventify.repository.TicketInstanceRepository;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class TicketInstanceService {
+
+    private final TicketInstanceRepository ticketInstanceRepository;
+
+    public TicketInstanceService(TicketInstanceRepository ticketInstanceRepository) {
+        this.ticketInstanceRepository = ticketInstanceRepository;
+    }
+
+    public List<TicketInstance> getAllTickets() {
+        return ticketInstanceRepository.findAll();
+    }
+
+    public Optional<TicketInstance> getTicketById(Long id) {
+        return ticketInstanceRepository.findById(id);
+    }
+
+    public Optional<TicketInstance> getTicketByCode(String ticketCode) {
+        return ticketInstanceRepository.findByTicketCode(ticketCode);
+    }
+
+    public List<TicketInstance> getTicketsByBooking(Long bookingId) {
+        return ticketInstanceRepository.findByBookingId(bookingId);
+    }
+
+    public List<TicketInstance> getTicketsByStatus(TicketStatus status) {
+        return ticketInstanceRepository.findByStatus(status);
+    }
+
+    public TicketInstance saveTicket(TicketInstance ticket) {
+        return ticketInstanceRepository.save(ticket);
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\service\TicketService.java
+==========================================
+package com.eventify.eventify.service;
+
+import com.eventify.eventify.entity.Ticket;
+import com.eventify.eventify.repository.TicketRepository;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class TicketService {
+
+    private final TicketRepository ticketRepository;
+
+    public TicketService(TicketRepository ticketRepository) {
+        this.ticketRepository = ticketRepository;
+    }
+
+    public List<Ticket> getAllTickets() {
+        return ticketRepository.findAll();
+    }
+
+    public Optional<Ticket> getTicketById(Long id) {
+        return ticketRepository.findById(id);
+    }
+
+    public List<Ticket> getTicketsByEvent(Long eventId) {
+        return ticketRepository.findByEventId(eventId);
+    }
+
+    public List<Ticket> getAvailableTickets(Long eventId) {
+        return ticketRepository.findByEventIdAndStockGreaterThan(eventId, 0);
+    }
+
+    public Ticket saveTicket(Ticket ticket) {
+        return ticketRepository.save(ticket);
+    }
+
+    public void deleteTicket(Long id) {
+        ticketRepository.deleteById(id);
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\service\TransactionService.java
+==========================================
+package com.eventify.eventify.service;
+
+import com.eventify.eventify.entity.Transaction;
+import com.eventify.eventify.enums.PaymentStatus;
+import com.eventify.eventify.repository.TransactionRepository;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class TransactionService {
+
+    private final TransactionRepository transactionRepository;
+
+    public TransactionService(TransactionRepository transactionRepository) {
+        this.transactionRepository = transactionRepository;
+    }
+
+    public List<Transaction> getAllTransactions() {
+        return transactionRepository.findAll();
+    }
+
+    public Optional<Transaction> getTransactionById(Long id) {
+        return transactionRepository.findById(id);
+    }
+
+    public Optional<Transaction> getTransactionByCode(String transactionCode) {
+        return transactionRepository.findByTransactionCode(transactionCode);
+    }
+
+    public Optional<Transaction> getTransactionByBooking(Long bookingId) {
+        return transactionRepository.findByBookingId(bookingId);
+    }
+
+    public List<Transaction> getTransactionsByStatus(PaymentStatus status) {
+        return transactionRepository.findByStatus(status);
+    }
+
+    public Transaction saveTransaction(Transaction transaction) {
+        return transactionRepository.save(transaction);
+    }
+}
+
+
+==========================================
+FILE: .\src\main\java\com\eventify\eventify\service\TransferPayment.java
+==========================================
+package com.eventify.eventify.service;
+
+import com.eventify.eventify.enums.PaymentStatus;
+import java.math.BigDecimal;
+
+public class TransferPayment implements PaymentMethod {
+
+    @Override
+    public PaymentStatus processPayment(BigDecimal amount) {
+
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            return PaymentStatus.FAILED;
+        }
+
+        return PaymentStatus.SUCCESS;
+    }
+}
+
+
+==========================================
+FILE: .\src\main\resources\templates\home.html
+==========================================
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eventify - Event Management</title>
+</head>
+<body>
+    <h1>Welcome to Eventify!</h1>
+    <p>Your event management and ticket booking platform.</p>
+</body>
+</html>
+
+
+==========================================
+FILE: .\src\main\resources\templates\auth\login.html
+==========================================
+
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Eventify</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="/">Eventify</a>
+    </div>
+</nav>
+
+<main class="container py-5">
+
+    <div class="row justify-content-center">
+        <div class="col-md-7 col-lg-5">
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-4">
+
+                    <h2 class="fw-bold mb-2">Welcome Back!</h2>
+                    <p class="text-muted mb-4">
+                        Log in to your Eventify account.
+                    </p>
+
+                    <div class="alert alert-success"
+                         th:if="${success}"
+                         th:text="${success}">
+                    </div>
+
+                    <div class="alert alert-danger"
+                         th:if="${param.error}">
+                        Invalid email or password.
+                    </div>
+
+                    <div class="alert alert-success"
+                         th:if="${param.logout}">
+                        You have successfully logged out.
+                    </div>
+
+                    <form th:action="@{/login}" method="post">
+
+                        <div class="mb-3">
+                            <label for="username" class="form-label">
+                                Email Address
+                            </label>
+
+                            <input type="email"
+                                   class="form-control"
+                                   id="username"
+                                   name="username"
+                                   placeholder="name@example.com"
+                                   required>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="password" class="form-label">
+                                Password
+                            </label>
+
+                            <input type="password"
+                                   class="form-control"
+                                   id="password"
+                                   name="password"
+                                   placeholder="Enter your password"
+                                   required>
+                        </div>
+
+                        <button type="submit"
+                                class="btn btn-primary w-100">
+                            Log In
+                        </button>
+
+                    </form>
+
+                    <p class="text-center mt-4 mb-0">
+                        Don't have an account?
+                        <a href="/register" class="text-decoration-none">
+                            Register
+                        </a>
+                    </p>
+
+                </div>
+            </div>
+
+            <div class="text-center mt-3">
+                <a href="/" class="text-decoration-none">
+                    Back to Home
+                </a>
+            </div>
+
+        </div>
+    </div>
+
+</main>
+
+</body>
+</html>
+
+
+
+==========================================
+FILE: .\src\main\resources\templates\auth\register.html
+==========================================
+
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - Eventify</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="/">Eventify</a>
+    </div>
+</nav>
+
+<main class="container py-5">
+
+    <div class="row justify-content-center">
+        <div class="col-md-7 col-lg-5">
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-4">
+
+                    <h2 class="fw-bold mb-2">Create Account</h2>
+                    <p class="text-muted mb-4">
+                        Join Eventify and start exploring events.
+                    </p>
+
+                    <div class="alert alert-success"
+                         th:if="${success}"
+                         th:text="${success}">
+                    </div>
+
+                    <div class="alert alert-danger"
+                         th:if="${error}"
+                         th:text="${error}">
+                    </div>
+
+                    <form th:action="@{/register}" method="post">
+
+                        <div class="mb-3">
+                            <label for="name" class="form-label">
+                                Full Name
+                            </label>
+                            <input type="text"
+                                   class="form-control"
+                                   id="name"
+                                   name="name"
+                                   placeholder="Enter your full name"
+                                   required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="email" class="form-label">
+                                Email Address
+                            </label>
+                            <input type="email"
+                                   class="form-control"
+                                   id="email"
+                                   name="email"
+                                   placeholder="name@example.com"
+                                   required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="phoneNumber" class="form-label">
+                                Phone Number
+                            </label>
+                            <input type="tel"
+                                   class="form-control"
+                                   id="phoneNumber"
+                                   name="phoneNumber"
+                                   placeholder="Enter your phone number">
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="password" class="form-label">
+                                Password
+                            </label>
+                            <input type="password"
+                                   class="form-control"
+                                   id="password"
+                                   name="password"
+                                   minlength="8"
+                                   placeholder="Minimum 8 characters"
+                                   required>
+                        </div>
+
+                        <button type="submit"
+                                class="btn btn-primary w-100">
+                            Create Account
+                        </button>
+
+                    </form>
+
+                    <p class="text-center mt-4 mb-0">
+                        Already have an account?
+                        <a href="/login" class="text-decoration-none">
+                            Log in
+                        </a>
+                    </p>
+
+                </div>
+            </div>
+
+            <div class="text-center mt-3">
+                <a href="/" class="text-decoration-none">
+                    Back to Home
+                </a>
+            </div>
+
+        </div>
+    </div>
+
+</main>
+
+</body>
+</html>
+
+
+
+==========================================
+FILE: .\src\main\resources\templates\bookings\create.html
+==========================================
+
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Ticket - Eventify</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="/">Eventify</a>
+        <a class="btn btn-outline-light" href="/events">Explore Events</a>
+    </div>
+</nav>
+
+<main class="container py-5">
+
+    <div class="row justify-content-center">
+        <div class="col-md-7 col-lg-6">
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-4">
+
+                    <h2 class="fw-bold mb-2">Book Your Ticket</h2>
+                    <p class="text-muted mb-4">
+                        Complete your booking information.
+                    </p>
+
+                    <div class="bg-light rounded p-3 mb-4">
+
+                        <h5 class="fw-bold"
+                            th:text="${ticket.event.title}">
+                            Event Title
+                        </h5>
+
+                        <p class="mb-2"
+                           th:text="${ticket.categoryName}">
+                            Ticket Category
+                        </p>
+
+                        <h4 class="text-primary fw-bold"
+                            th:text="${'Rp ' + #numbers.formatDecimal(ticket.calculatePrice(), 0, 'POINT', 0, 'COMMA')}">
+                            Rp 100.000
+                        </h4>
+
+                        <p class="small text-muted mb-0">
+                            Available stock:
+                            <span th:text="${ticket.stock}"></span>
+                        </p>
+
+                    </div>
+
+                    <form id="bookingForm">
+
+                        <input type="hidden"
+                               id="ticketId"
+                               th:value="${ticket.id}">
+
+                        <div class="mb-4">
+                            <label for="quantity"
+                                   class="form-label fw-semibold">
+                                Number of Tickets
+                            </label>
+
+                            <input type="number"
+                                   class="form-control"
+                                   id="quantity"
+                                   min="1"
+                                   th:max="${ticket.stock}"
+                                   value="1"
+                                   required>
+
+                            <div class="form-text">
+                                Maximum purchase:
+                                <span th:text="${ticket.stock}"></span>
+                                tickets.
+                            </div>
+                        </div>
+
+                        <div class="border rounded p-3 mb-4">
+                            <div class="d-flex justify-content-between">
+                                <span>Price per ticket</span>
+                                <span id="unitPrice"
+                                      th:attr="data-price=${ticket.calculatePrice()}"
+                                      th:text="${'Rp ' + #numbers.formatDecimal(ticket.calculatePrice(), 0, 'POINT', 0, 'COMMA')}">
+                                </span>
+                            </div>
+
+                            <hr>
+
+                            <div class="d-flex justify-content-between fw-bold">
+                                <span>Estimated Total</span>
+                                <span class="text-primary" id="totalPrice">
+                                    Rp 100.000
+                                </span>
+                            </div>
+                        </div>
+
+                        <button type="button"
+                                class="btn btn-primary w-100"
+                                disabled>
+                            Booking Process Coming Soon
+                        </button>
+
+                    </form>
+
+                </div>
+            </div>
+
+            <div class="text-center mt-3">
+                <a href="/events" class="text-decoration-none">
+                    Back to Events
+                </a>
+            </div>
+
+        </div>
+    </div>
+
+</main>
+
+<script>
+    const quantityInput = document.getElementById("quantity");
+    const unitPriceElement = document.getElementById("unitPrice");
+    const totalPriceElement = document.getElementById("totalPrice");
+
+    const unitPrice = Number(unitPriceElement.dataset.price);
+
+    function updateTotal() {
+        const quantity = Number(quantityInput.value) || 0;
+        const total = unitPrice * quantity;
+
+        totalPriceElement.textContent =
+            "Rp " + new Intl.NumberFormat("id-ID").format(total);
+    }
+
+    quantityInput.addEventListener("input", updateTotal);
+
+    updateTotal();
+</script>
+
+</body>
+</html>
+
+
+
+==========================================
+FILE: .\src\main\resources\templates\events\detail.html
+==========================================
+
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event Details - Eventify</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="/">Eventify</a>
+        <a class="btn btn-outline-light" href="/events">Explore Events</a>
+    </div>
+</nav>
+
+<main class="container py-5">
+
+    <a href="/events" class="text-decoration-none">
+        &larr; Back to Events
+    </a>
+
+    <!-- Event Information -->
+    <section class="card border-0 shadow-sm mt-3 mb-4">
+        <div class="card-body p-4">
+
+            <span class="badge bg-success mb-3"
+                  th:text="${event.status}">
+                PUBLISHED
+            </span>
+
+            <h1 class="fw-bold mb-3"
+                th:text="${event.title}">
+                Event Title
+            </h1>
+
+            <p class="text-muted"
+               th:text="${event.description}">
+                Event description
+            </p>
+
+            <hr>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <strong>Location</strong>
+                    <p th:text="${event.location}"></p>
+                </div>
+
+                <div class="col-md-6">
+                    <strong>Organizer</strong>
+                    <p th:text="${event.organizer != null ? event.organizer.name : 'Not available'}"></p>
+                </div>
+
+                <div class="col-md-6">
+                    <strong>Start Date</strong>
+                    <p th:text="${#temporals.format(event.startDate, 'dd MMMM yyyy HH:mm')}"></p>
+                </div>
+
+                <div class="col-md-6">
+                    <strong>End Date</strong>
+                    <p th:text="${#temporals.format(event.endDate, 'dd MMMM yyyy HH:mm')}"></p>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- Ticket Categories -->
+    <section>
+        <h3 class="fw-bold mb-3">Available Tickets</h3>
+
+        <div class="row g-3"
+             th:if="${not #lists.isEmpty(tickets)}">
+
+            <div class="col-md-6 col-lg-4"
+                 th:each="ticket : ${tickets}">
+
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body">
+
+                        <h5 class="fw-bold"
+                            th:text="${ticket.categoryName}">
+                            Ticket Category
+                        </h5>
+
+                        <h4 class="text-primary fw-bold"
+                            th:text="${'Rp ' + #numbers.formatDecimal(ticket.calculatePrice(), 0, 'POINT', 0, 'COMMA')}">
+                            Rp 100.000
+                        </h4>
+
+                        <p class="text-muted mb-2">
+                            Available stock:
+                            <strong th:text="${ticket.stock}"></strong>
+                        </p>
+
+                        <div th:if="${ticket instanceof T(com.eventify.eventify.entity.VIPTicket)}">
+                            <p th:text="${ticket.benefits}"></p>
+                        </div>
+
+                        <div th:if="${ticket instanceof T(com.eventify.eventify.entity.EarlyBirdTicket)}">
+                            <span class="badge bg-warning text-dark">
+                                Early Bird
+                            </span>
+                            <p class="small text-muted mt-2"
+                               th:text="${'Sale ends: ' + ticket.saleEndDate}">
+                            </p>
+                        </div>
+
+                        <a th:href="@{/bookings/create(ticketId=${ticket.id})}"
+                           class="btn btn-primary w-100 mt-3">
+                            Book Ticket
+                        </a>
+
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="alert alert-info"
+             th:if="${#lists.isEmpty(tickets)}">
+            No tickets are currently available for this event.
+        </div>
+
+    </section>
+
+</main>
+
+<footer class="bg-dark text-white text-center py-3">
+    <small>&copy; 2026 Eventify. All rights reserved.</small>
+</footer>
+
+</body>
+</html>
+
+
+
+==========================================
+FILE: .\src\main\resources\templates\events\list.html
+==========================================
+
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Explore Events - Eventify</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="/">Eventify</a>
+        <a class="btn btn-outline-light" href="/">Home</a>
+    </div>
+</nav>
+
+<main class="container py-5">
+
+    <div class="mb-4">
+        <h1 class="fw-bold">Explore Events</h1>
+        <p class="text-muted">
+            Discover exciting events and book your tickets.
+        </p>
+    </div>
+
+    <div class="row g-4"
+         th:if="${not #lists.isEmpty(events)}">
+
+        <div class="col-md-6 col-lg-4"
+             th:each="event : ${events}">
+
+            <div class="card h-100 shadow-sm border-0">
+
+                <div class="card-body">
+
+                    <span class="badge bg-success mb-3"
+                          th:text="${event.status}">
+                        PUBLISHED
+                    </span>
+
+                    <h5 class="card-title fw-bold"
+                        th:text="${event.title}">
+                        Event Title
+                    </h5>
+
+                    <p class="card-text text-muted"
+                       th:text="${event.description}">
+                        Event description
+                    </p>
+
+                    <p class="mb-2">
+                        <strong>Location:</strong>
+                        <span th:text="${event.location}"></span>
+                    </p>
+
+                    <p class="mb-3">
+                        <strong>Start:</strong>
+                        <span th:text="${#temporals.format(event.startDate, 'dd MMM yyyy HH:mm')}"></span>
+                    </p>
+
+                    <a th:href="@{/events/{id}(id=${event.id})}"
+                       class="btn btn-primary w-100">
+                        View Details
+                    </a>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="text-center py-5"
+         th:if="${#lists.isEmpty(events)}">
+
+        <h4>No Events Available</h4>
+        <p class="text-muted">
+            There are currently no published events.
+        </p>
+
+    </div>
+
+</main>
+
+<footer class="bg-dark text-white text-center py-3">
+    <small>&copy; 2026 Eventify. All rights reserved.</small>
+</footer>
+
+</body>
+</html>
+
+
+
+==========================================
+FILE: .\src\main\resources\templates\organizer\dashboard.html
+==========================================
+
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organizer Dashboard - Eventify</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="/">Eventify</a>
+
+        <div class="d-flex align-items-center gap-3">
+            <span class="text-white">Organizer</span>
+
+            <form th:action="@{/logout}" method="post">
+                <button type="submit" class="btn btn-outline-light btn-sm">
+                    Logout
+                </button>
+            </form>
+        </div>
+    </div>
+</nav>
+
+<main class="container py-5">
+
+    <div class="mb-4">
+        <h1 class="fw-bold">Organizer Dashboard</h1>
+        <p class="text-muted">
+            Manage your events and monitor ticket sales.
+        </p>
+    </div>
+
+    <div class="row g-4">
+
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4">
+                    <h4 class="fw-bold">Manage Events</h4>
+                    <p class="text-muted">
+                        Create, edit, and manage your events.
+                    </p>
+
+                    <a th:href="@{/organizer/events}"
+                       class="btn btn-primary">
+                        Manage Events
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4">
+                    <h4 class="fw-bold">Sales Overview</h4>
+                    <p class="text-muted">
+                        Monitor ticket sales, bookings, and revenue.
+                    </p>
+
+                    <button class="btn btn-outline-primary" disabled>
+                        View Statistics
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+</main>
+
+<footer class="bg-dark text-white text-center py-3">
+    <small>&copy; 2026 Eventify. All rights reserved.</small>
+</footer>
+
+</body>
+</html>
+
+
+
+==========================================
+FILE: .\src\main\resources\templates\organizer\events\create.html
+==========================================
+
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Event - Eventify</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand" th:href="@{/organizer/dashboard}">
+            Eventify
+        </a>
+
+        <form th:action="@{/logout}" method="post">
+            <button type="submit" class="btn btn-outline-light btn-sm">
+                Logout
+            </button>
+        </form>
+    </div>
+</nav>
+
+<div class="container py-5">
+
+    <div class="mb-4">
+        <h2>Create New Event</h2>
+        <p class="text-muted">
+            Fill in the information below to create your event.
+        </p>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body p-4">
+
+            <form th:action="@{/organizer/events/create}"
+                  th:object="${event}"
+                  method="post">
+
+                <div class="mb-3">
+                    <label class="form-label">Event Title</label>
+                    <input type="text"
+                           th:field="*{title}"
+                           class="form-control"
+                           placeholder="Enter event title"
+                           required>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Description</label>
+                    <textarea th:field="*{description}"
+                              class="form-control"
+                              rows="4"
+                              placeholder="Describe your event"
+                              required></textarea>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Location</label>
+                    <input type="text"
+                           th:field="*{location}"
+                           class="form-control"
+                           placeholder="Enter event location"
+                           required>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Start Date & Time</label>
+                        <input type="datetime-local"
+                               th:field="*{startDate}"
+                               class="form-control"
+                               required>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">End Date & Time</label>
+                        <input type="datetime-local"
+                               th:field="*{endDate}"
+                               class="form-control"
+                               required>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2 mt-4">
+                    <button type="submit" class="btn btn-primary">
+                        Create Event
+                    </button>
+
+                    <a th:href="@{/organizer/events}"
+                       class="btn btn-secondary">
+                        Cancel
+                    </a>
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+
+</div>
+
+</body>
+</html>
+
+
+
+==========================================
+FILE: .\src\main\resources\templates\organizer\events\list.html
+==========================================
+
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Events - Eventify</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand" th:href="@{/organizer/dashboard}">
+            Eventify
+        </a>
+
+        <form th:action="@{/logout}" method="post">
+            <button type="submit" class="btn btn-outline-light btn-sm">
+                Logout
+            </button>
+        </form>
+    </div>
+</nav>
+
+<div class="container py-5">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>My Events</h2>
+            <p class="text-muted mb-0">
+                Manage events created by your organization.
+            </p>
+        </div>
+
+        <a th:href="@{/organizer/events/create}"
+           class="btn btn-primary">
+            + Create Event
+        </a>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+
+            <div th:if="${#lists.isEmpty(events)}"
+                 class="text-center py-5">
+                <h5>No Events Yet</h5>
+                <p class="text-muted">
+                    You have not created any events.
+                </p>
+            </div>
+
+            <div th:unless="${#lists.isEmpty(events)}"
+                 class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                    <tr>
+                        <th>Event Name</th>
+                        <th>Location</th>
+                        <th>Start Date</th>
+                        <th>Status</th>
+                    </tr>
+                    </thead>
+
+                    <tbody>
+                    <tr th:each="event : ${events}">
+                        <td th:text="${event.title}">Event Name</td>
+                        <td th:text="${event.location}">Location</td>
+                        <td th:text="${#temporals.format(event.startDate, 'dd MMM yyyy HH:mm')}">
+                            Start Date
+                        </td>
+                        <td>
+                            <span class="badge bg-primary"
+                                  th:text="${event.status}">
+                                DRAFT
+                            </span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </div>
+
+    <a th:href="@{/organizer/dashboard}"
+       class="btn btn-secondary mt-4">
+        Back to Dashboard
+    </a>
+
+</div>
+
+</body>
+</html>
+
+
+
+==========================================
+FILE: .\src\main\resources\templates\participant\dashboard.html
+==========================================
+
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Participant Dashboard - Eventify</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="/">Eventify</a>
+
+        <div class="d-flex align-items-center gap-3">
+            <span class="text-white">Participant</span>
+
+            <form th:action="@{/logout}" method="post">
+                <button type="submit" class="btn btn-outline-light btn-sm">
+                    Logout
+                </button>
+            </form>
+        </div>
+    </div>
+</nav>
+
+<main class="container py-5">
+
+    <div class="mb-4">
+        <h1 class="fw-bold">Participant Dashboard</h1>
+        <p class="text-muted">
+            Welcome to your Eventify dashboard.
+        </p>
+    </div>
+
+    <div class="row g-4">
+
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4">
+                    <h4 class="fw-bold">Explore Events</h4>
+                    <p class="text-muted">
+                        Discover upcoming events and find tickets
+                        that match your interests.
+                    </p>
+
+                    <a href="/events" class="btn btn-primary">
+                        Browse Events
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4">
+                    <h4 class="fw-bold">My Bookings</h4>
+                    <p class="text-muted">
+                        View your ticket bookings and payment status.
+                    </p>
+
+                    <button class="btn btn-outline-primary" disabled>
+                        Coming Soon
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+</main>
+
+<footer class="bg-dark text-white text-center py-3">
+    <small>&copy; 2026 Eventify. All rights reserved.</small>
+</footer>
+
+</body>
+</html>
+
+
+

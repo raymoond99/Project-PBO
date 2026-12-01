@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Events - Eventify</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand" th:href="@{/organizer/dashboard}">
+            Eventify
+        </a>
+
+        <form th:action="@{/logout}" method="post">
+            <button type="submit" class="btn btn-outline-light btn-sm">
+                Logout
+            </button>
+        </form>
+    </div>
+</nav>
+
+<div class="container py-5">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>My Events</h2>
+            <p class="text-muted mb-0">
+                Manage events created by your organization.
+            </p>
+        </div>
+
+        <a th:href="@{/organizer/events/create}"
+           class="btn btn-primary">
+            + Create Event
+        </a>
+    </div>
+
+    <div class="alert alert-success" th:if="${success}" th:text="${success}"></div>
+    <div class="alert alert-danger" th:if="${error}" th:text="${error}"></div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+
+            <div th:if="${#lists.isEmpty(events)}"
+                 class="text-center py-5">
+                <h5>No Events Yet</h5>
+                <p class="text-muted">
+                    You have not created any events.
+                </p>
+            </div>
+
+            <div th:unless="${#lists.isEmpty(events)}"
+                 class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                    <tr>
+                        <th>Event Name</th>
+                        <th>Location</th>
+                        <th>Start Date</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                    </thead>
+
+                    <tbody>
+                    <tr th:each="event : ${events}">
+                        <td th:text="${event.title}">Event Name</td>
+                        <td th:text="${event.location}">Location</td>
+                        <td th:text="${#temporals.format(event.startDate, 'dd MMM yyyy HH:mm')}">
+                            Start Date
+                        </td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${event.status.name() == 'PUBLISHED' ? 'bg-success' :
+                                                   (event.status.name() == 'DRAFT' ? 'bg-secondary' :
+                                                   (event.status.name() == 'COMPLETED' ? 'bg-info text-dark' : 'bg-danger'))}"
+                                  th:text="${event.status}">
+                                DRAFT
+                            </span>
+                        </td>
+                        <td>
+                            <div class="d-flex gap-2">
+                                <form th:if="${event.status.name() == 'DRAFT'}"
+                                      th:action="@{/organizer/events/{id}/status(id=${event.id})}"
+                                      method="post">
+                                    <input type="hidden" name="status" value="PUBLISHED">
+                                    <button type="submit" class="btn btn-success btn-sm">
+                                        Publish
+                                    </button>
+                                </form>
+
+                                <form th:if="${event.status.name() == 'PUBLISHED'}"
+                                      th:action="@{/organizer/events/{id}/status(id=${event.id})}"
+                                      method="post">
+                                    <input type="hidden" name="status" value="COMPLETED">
+                                    <button type="submit" class="btn btn-outline-primary btn-sm">
+                                        Complete
+                                    </button>
+                                </form>
+
+                                <form th:if="${event.status.name() == 'DRAFT' or event.status.name() == 'PUBLISHED'}"
+                                      th:action="@{/organizer/events/{id}/status(id=${event.id})}"
+                                      method="post">
+                                    <input type="hidden" name="status" value="CANCELLED">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                                        Cancel
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </div>
+
+    <a th:href="@{/organizer/dashboard}"
+       class="btn btn-secondary mt-4">
+        Back to Dashboard
+    </a>
+
+</div>
+
+</body>
+</html>
